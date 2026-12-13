@@ -1,0 +1,36 @@
+{
+  "name": "screen-view-windows",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Consent-based, view-only Windows screen-sharing host",
+  "author": "00adas-gamedesign",
+  "repository": "https://github.com/00adas-gamedesign/ios-remote-control",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check main.js && node --check renderer.js",
+    "build:win": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "publish": [],
+    "appId": "org.00adasgamedesign.screenview",
+    "productName": "Screen View",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "renderer.js",
+      "index.html",
+      "styles.css",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    }
+  }
+}

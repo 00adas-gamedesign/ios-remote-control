@@ -1,43 +1,72 @@
-# iOS Remote Control
+# iOS Remote Control — Screen View
 
-Projekt aplikacji, która ma pozwolić korzystać z komputera z poziomu iPhone’a — tak, jakby użytkownik siedział przed jego ekranem. Interfejs będzie na razie aplikacją webową otwieraną w przeglądarce na iPhonie, a obraz pulpitu komputera ma być przesyłany na żywo.
+Zdalny, **wyłącznie podglądowy** obraz ekranu komputera Windows na iPhonie. Aplikacja na iPhone’a jest instalowaną aplikacją webową PWA, program na Windows — aplikacją Electron. Niewielki serwer WebSocket paruje urządzenia i przekazuje sygnalizację WebRTC; obraz ekranu przesyłany jest bezpośrednio między urządzeniami.
 
-## Cel projektu
+> **Zakres:** iPhone nie może sterować komputerem. Aplikacja nie obsługuje myszy, klawiatury, schowka, przesyłania plików, powłoki systemowej, dostępu bez nadzoru ani działania w tle. Użytkownik Windows rozpoczyna każdą sesję, wybiera ekran lub okno w natywnym oknie wyboru i może w dowolnej chwili zatrzymać udostępnianie.
 
-Chcę stworzyć wygodny sposób na zdalne obsługiwanie całego komputera przez telefon: podgląd ekranu na żywo, sterowanie kursorem i klawiaturą oraz dostęp do zwykłych aplikacji i elementów systemu. iPhone ma być panelem sterowania i ekranem podglądu, a komputer — urządzeniem wykonującym działania.
+## Wymagania
 
-## Jak ma działać
+- Node.js 20.19 lub nowszy oraz npm.
+- Windows 10/11 do uruchomienia aplikacji hosta.
+- Aktualna przeglądarka Safari w iOS obsługująca WebRTC. Aby zainstalować aplikację, udostępnij ją przez HTTPS, a następnie wybierz **Udostępnij → Dodaj do ekranu początkowego**.
+- Dostępny przez HTTPS/WSS serwer statyczny dla aplikacji i serwer sygnalizacyjny. Połączenie WebRTC zwykle przesyła obraz bezpośrednio między urządzeniami; w sieciach blokujących takie połączenia może być potrzebny serwer TURN.
 
-1. Użytkownik uruchamia usługę towarzyszącą na komputerze i otwiera webowy interfejs na iPhonie.
-2. Urządzenia nawiązują bezpieczne połączenie po sparowaniu.
-3. Ekran komputera jest przesyłany do iPhone’a jako płynny podgląd na żywo.
-4. Dotyk, gesty oraz tekst wpisywany na iPhonie są przekazywane do komputera jako działania użytkownika.
+## Uruchomienie lokalne
 
-```mermaid
-flowchart LR
-    I[iPhone<br/>przeglądarka i panel sterowania] <-->|obraz na żywo<br/>gesty i polecenia| C[Usługa na komputerze]
-    C <--> OS[System operacyjny i aplikacje]
+W katalogu głównym repozytorium:
+
+```powershell
+npm install
+npm run test
+npm run check
 ```
 
-## Założenia funkcjonalne
+W pierwszym terminalu uruchom serwer sygnalizacyjny:
 
-- **Podgląd na żywo** pulpitu komputera na ekranie iPhone’a.
-- **Sterowanie dotykowe** kursorem, kliknięciami, przewijaniem i przeciąganiem.
-- **Wprowadzanie tekstu** z klawiatury iPhone’a.
-- **Pełna obsługa komputera** przez dostęp do jego pulpitu i uruchomionych aplikacji, w zakresie dozwolonym przez system.
-- **Połączenie przez sieć** z czytelnym statusem połączenia i możliwością jego zakończenia.
+```powershell
+$env:PORT = "8787"
+npm run start:server
+```
 
-To docelowy zakres projektu. Szczegóły takie jak obsługa wielu monitorów, schowka, dźwięku czy połączeń spoza sieci lokalnej będą zależeć od dalszych decyzji i możliwości technicznych.
+Serwer nasłuchuje na porcie `8787` (lub wskazanym przez `PORT`) i udostępnia `GET /health`. Lokalnie używa zwykłego WebSocket; **nie wystawiaj go bezpośrednio do internetu**. Umieść go za odwrotnym proxy TLS obsługującym WebSocket Upgrade i użyj uzyskanego adresu `wss://` w obu aplikacjach. Ten sam adres musi być osiągalny z komputera Windows i iPhone’a.
 
-## Bezpieczeństwo i prywatność
+W kolejnym terminalu uruchom hosta Windows:
 
-Zdalny dostęp do komputera wymaga kontroli nad tym, kto może się połączyć. Projekt powinien uwzględniać parowanie urządzeń, uwierzytelnianie, szyfrowanie transmisji oraz widoczne wskazanie aktywnej sesji. Użytkownik powinien móc w każdej chwili zakończyć połączenie. Szczegóły zabezpieczeń zostaną określone podczas projektowania i implementacji.
+```powershell
+npm run start:windows
+```
 
-## Stan projektu
+Wpisz bezpieczny adres przekaźnika i naciśnij **Choose screen and create code**. Natywne okno Windows pokazuje po jednym ekranie lub oknie naraz; wybierz **Share this source**, aby je zatwierdzić, albo anuluj. Dopiero po zatwierdzeniu aplikacja rejestruje losowy, jednorazowy kod parowania ważny przez trzy minuty. Wpisz ten sam adres przekaźnika i kod w aplikacji na iPhonie. Kod może wykorzystać tylko jeden odbiorca. Gospodarz może zakończyć udostępnianie w dowolnym momencie, a zamknięcie którejkolwiek aplikacji kończy sesję.
 
-Repozytorium opisuje obecnie koncepcję produktu. Implementacja aplikacji i instrukcja uruchomienia nie są jeszcze dostępne. W miarę postępu prac README zostanie uzupełnione o wybrany stos technologiczny, wymagania, konfigurację i konkretne kroki uruchomienia.
+Aplikacja na iPhone’a to statyczna zawartość katalogu `web/`. Opublikuj ją na serwerze HTTPS; wdrażanie do GitHub Pages opisuje workflow `.github/workflows/pages.yml`. Przy pierwszym połączeniu wpisz adres `wss://` oraz kod widoczny w aplikacji Windows.
 
-## Kierunek pierwszej wersji
+## Instalator Windows
 
-Pierwszy działający prototyp powinien potwierdzić podstawowy przepływ: nawiązanie połączenia iPhone–komputer, podgląd ekranu oraz sterowanie kursorem i wpisywanie tekstu. Następnie można rozwijać jakość transmisji, ergonomię interfejsu mobilnego i dodatkowe funkcje.
+```powershell
+npm install
+npm run build:windows
+```
 
+Instalator NSIS powstanie w `windows/dist/`. Aplikacja nadal wymaga dostępnego, zabezpieczonego TLS serwera sygnalizacyjnego — instalator go nie zawiera ani nie uruchamia.
+
+## Wdrożenie serwera sygnalizacyjnego
+
+Uruchom workspace `server/` w Node.js na hoście obsługującym WebSocket Upgrade; w razie potrzeby ustaw `PORT`. Zakończ TLS na platformie hostingowej lub odwrotnym proxy i podaj aplikacjom adres `wss://`. Serwer nie przechowuje kont: stan parowania jest trzymany w pamięci i znika po restarcie procesu. Wdrożenie powinno wymuszać HTTPS/WSS, w razie potrzeby ograniczać dostęp oraz stosować dodatkowe limity ruchu na brzegu sieci.
+
+Przekaźnik generuje 80-bitowe losowe kody szesnastkowe, dopuszcza jednego odbiorcę, wygasza nieużyte kody po trzech minutach, ogranicza liczbę rejestracji z jednego adresu i kończy sesje po dwóch godzinach. Sygnalizacja dopuszcza tylko SDP wideo i kandydatów ICE; serwer nie przesyła obrazu ani poleceń sterujących. Bezpośrednie połączenie WebRTC może nie działać za restrykcyjnymi zaporami lub NAT-em — w takim środowisku należy skonfigurować własny serwer TURN.
+
+Obie aplikacje domyślnie używają publicznego serwera STUN Google (`stun.l.google.com:19302`) do wykrywania tras sieciowych. Operator STUN może zobaczyć publiczne adresy IP urządzeń, ale nie otrzymuje obrazu ekranu. W środowisku wymagającym własnej infrastruktury zmień konfigurację ICE na własny serwer STUN/TURN.
+
+## Struktura repozytorium
+
+- `web/` — responsywna, instalowalna aplikacja PWA do podglądu na iPhonie.
+- `windows/` — host Windows i konfiguracja instalatora NSIS.
+- `server/` — serwer jednorazowego parowania i sygnalizacji WebRTC.
+
+## Ograniczenia
+
+- Repozytorium zawiera kod źródłowy i konfigurację budowania, ale nie opublikowany instalator ani wdrożony serwer przekaźnikowy.
+- Przed połączeniem iPhone’a należy wdrożyć przekaźnik TLS oraz hosting aplikacji PWA przez HTTPS.
+- Projekt nie zawiera serwera TURN i nie gwarantuje połączenia przez każdą zaporę/NAT.
+- Dostępność przechwytywania ekranu zależy od Windows, Electron i wybranego ekranu/okna. Użytkownik musi zatwierdzić każdą sesję w oknie wyboru Windows.
+- Kody są krótkotrwałe i jednorazowe, ale prototyp nie ma kont użytkowników ani systemu tożsamości urządzeń.

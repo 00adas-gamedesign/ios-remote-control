@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src wss: https: stun:; media-src 'self' blob:; script-src 'self'; style-src 'self'; img-src 'self' data:">
+    <link rel="stylesheet" href="./styles.css">
+    <title>Screen View — Windows Host</title>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">WINDOWS HOST · VIEW ONLY</p>
+      <h1>Screen View</h1>
+      <p class="intro">You control every share. Choose a screen, share a one-time code, and stop at any moment.</p>
+      <section class="card">
+        <label for="relay-url">Secure relay address</label>
+        <input id="relay-url" type="url" autocomplete="url" placeholder="wss://relay.example.com">
+        <button id="start-button" type="button">Choose screen and create code</button>
+        <div id="pairing" class="pairing hidden" aria-live="polite">
+          <p>One-time pairing code</p>
+          <strong id="pairing-code"></strong>
+          <p id="countdown" class="muted"></p>
+        </div>
+        <p id="status" role="status" aria-live="polite">No screen is being shared.</p>
+        <button id="stop-button" class="secondary hidden" type="button">Stop sharing now</button>
+      </section>
+      <p class="notice">The Windows screen chooser opens only after you press the button. Nothing is captured or shared if you cancel. The pairing code expires after 3 minutes and works once.</p>
+      <p class="notice">View-only: this app sends no mouse, keyboard, clipboard, file, or command data.</p>
+    </main>
+    <script src="./renderer.js" defer></script>
+  </body>
+</html>
