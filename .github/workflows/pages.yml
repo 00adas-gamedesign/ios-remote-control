@@ -30,6 +30,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.publish_windows_release }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -52,8 +53,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.release_tag }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22.12.0
