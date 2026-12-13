@@ -1,0 +1,17 @@
+{
+  "name": "Screen View",
+  "short_name": "Screen View",
+  "description": "View a screen shared with consent from a Windows host.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101522",
+  "theme_color": "#101522",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

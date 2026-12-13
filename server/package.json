@@ -1,0 +1,14 @@
+{
+  "name": "@ios-remote-control/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test",
+    "check": "node --check src/index.js && node --check src/relay.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}
