@@ -21,6 +21,7 @@ input:focus, button:focus-visible { outline: 3px solid #a7b9ff; outline-offset: 
 button { width: 100%; min-height: 50px; margin-top: 20px; padding: 12px 16px; border: 0; border-radius: 12px; color: #11182a; background: #b9c9ff; font-weight: 750; font-size: 1rem; cursor: pointer; }
 .secondary { color: #f3f5fa; background: #34415d; }
 .status { min-height: 24px; margin-bottom: 0; color: #c4cce0; line-height: 1.5; }
+.network-note { margin: 14px 0 0; color: #e4c88a; font-size: .82rem; line-height: 1.5; }
 .viewer { margin-top: 20px; }
 video { display: block; width: 100%; max-height: 68vh; background: #06080d; border: 1px solid #303b52; border-radius: 16px; object-fit: contain; }
 .hidden { display: none; }

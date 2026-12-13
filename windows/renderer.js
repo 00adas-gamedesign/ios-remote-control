@@ -1,20 +1,38 @@
 const relayInput = document.querySelector("#relay-url");
+const viewerInput = document.querySelector("#viewer-url");
+const settings = document.querySelector("#hosted-settings");
+const lanPanel = document.querySelector("#lan-panel");
+const localServerStatus = document.querySelector("#local-server-status");
+const localAddressSelect = document.querySelector("#local-address");
+const lanModeButton = document.querySelector("#mode-lan");
+const hostedModeButton = document.querySelector("#mode-hosted");
 const startButton = document.querySelector("#start-button");
 const stopButton = document.querySelector("#stop-button");
+const checkRequirementsButton = document.querySelector("#check-requirements");
 const pairing = document.querySelector("#pairing");
 const codeLabel = document.querySelector("#pairing-code");
 const countdownLabel = document.querySelector("#countdown");
+const copyCodeButton = document.querySelector("#copy-code");
+const inviteQr = document.querySelector("#invite-qr");
+const inviteQrImage = document.querySelector("#invite-qr-image");
 const status = document.querySelector("#status");
 
+const DEFAULT_VIEWER_URL = "https://00adas-gamedesign.github.io/ios-remote-control/";
 let stream;
 let peer;
 let socket;
+let connectionMode = localStorage.getItem("connection-mode") ?? "lan";
+let localHostInfo;
+let activeRelayUrl;
+let activeViewerUrl;
 let pairingTimer;
 let sessionTimer;
 let pendingCandidates = [];
 let stopping = false;
 
-relayInput.value = localStorage.getItem("relay-url") ?? "";
+relayInput.value = localStorage.getItem("hosting-relay-url") ?? localStorage.getItem("relay-url") ?? "";
+viewerInput.value = localStorage.getItem("viewer-url") ?? DEFAULT_VIEWER_URL;
+settings.open = !relayInput.value;
 
 function setStatus(message) {
   status.textContent = message;
@@ -40,9 +58,15 @@ function stopSharing(message, notify = true) {
   socket?.close();
   socket = undefined;
   pairing.classList.add("hidden");
+  inviteQr.classList.add("hidden");
+  inviteQrImage.removeAttribute("src");
   stopButton.classList.add("hidden");
   startButton.disabled = false;
+  lanModeButton.disabled = false;
+  hostedModeButton.disabled = false;
   relayInput.disabled = false;
+  viewerInput.disabled = false;
+  checkRequirementsButton.disabled = false;
   setStatus(message);
   stopping = false;
 }
@@ -55,22 +79,111 @@ function connectToRelay(relayUrl) {
   socket = new WebSocket(relayUrl);
   socket.addEventListener("open", () => {
     socket.send(JSON.stringify({ type: "register" }));
-    setStatus("Screen chosen. Creating a one-time code…");
+    setStatus("Ekran wybrany. Tworzenie jednorazowego kodu…");
   }, { once: true });
 
   socket.addEventListener("message", (event) => {
     void handleRelayMessage(event).catch((error) => {
       console.error("WebRTC signaling failed:", error);
-      stopSharing("Could not establish the video connection.", false);
+      stopSharing("Nie udało się nawiązać połączenia wideo.", false);
     });
   });
 
   socket.addEventListener("error", () => {
-    stopSharing("Could not connect to the relay. Check the secure relay address.", false);
+    stopSharing("Nie udało się połączyć z serwerem. Sprawdź jego adres.", false);
   });
   socket.addEventListener("close", () => {
-    if (socket) stopSharing("The relay connection ended.", false);
+    if (socket) stopSharing("Połączenie z serwerem zostało zakończone.", false);
   });
+}
+
+function updateLocalAddresses() {
+  const selectedAddress = localAddressSelect.value;
+  if (!localHostInfo || !selectedAddress) return;
+  activeRelayUrl = `ws://${selectedAddress}:${localHostInfo.port}/`;
+  activeViewerUrl = `http://${selectedAddress}:${localHostInfo.port}/`;
+  localStorage.setItem("lan-address", selectedAddress);
+  localServerStatus.textContent = `Działa w sieci lokalnej: ${activeViewerUrl}`;
+  if (codeLabel.textContent && !inviteQr.classList.contains("hidden")) {
+    void updateInviteQr(codeLabel.textContent);
+  }
+}
+
+async function updateInviteQr(code) {
+  const inviteUrl = new URL(activeViewerUrl);
+  inviteUrl.hash = new URLSearchParams({ relay: activeRelayUrl, code }).toString();
+  inviteQrImage.src = await window.screenView.generateInviteQr(inviteUrl.toString());
+  inviteQr.classList.remove("hidden");
+}
+
+async function prepareLocalNetwork() {
+  startButton.disabled = true;
+  localServerStatus.textContent = "Uruchamiam serwer lokalny…";
+  try {
+    localHostInfo = await window.screenView.startLocalHost();
+    if (!localHostInfo.addresses.length) {
+      await window.screenView.stopLocalHost();
+      localHostInfo = undefined;
+      throw new Error("Nie znaleziono prywatnego adresu IPv4. Połącz komputer z siecią Wi-Fi.");
+    }
+
+    localAddressSelect.replaceChildren();
+    for (const entry of localHostInfo.addresses) {
+      const option = document.createElement("option");
+      option.value = entry.address;
+      option.textContent = `${entry.name} — ${entry.address}`;
+      localAddressSelect.append(option);
+    }
+    const savedAddress = localStorage.getItem("lan-address");
+    if (savedAddress && localHostInfo.addresses.some((entry) => entry.address === savedAddress)) {
+      localAddressSelect.value = savedAddress;
+    }
+    localAddressSelect.disabled = localHostInfo.addresses.length < 2;
+    updateLocalAddresses();
+    startButton.disabled = false;
+    setStatus("Serwer lokalny gotowy. iPhone musi być w tej samej sieci Wi-Fi.");
+  } catch (error) {
+    localServerStatus.textContent = error.message || "Nie udało się uruchomić serwera lokalnego.";
+    setStatus("Sprawdź połączenie Wi-Fi i zaporę systemu Windows.");
+  }
+}
+
+async function setConnectionMode(mode) {
+  lanModeButton.disabled = true;
+  hostedModeButton.disabled = true;
+  connectionMode = mode;
+  localStorage.setItem("connection-mode", mode);
+  const isLan = mode === "lan";
+  lanModeButton.classList.toggle("active", isLan);
+  lanModeButton.setAttribute("aria-pressed", String(isLan));
+  hostedModeButton.classList.toggle("active", !isLan);
+  hostedModeButton.setAttribute("aria-pressed", String(!isLan));
+  lanPanel.classList.toggle("hidden", !isLan);
+  settings.classList.toggle("hidden", isLan);
+  checkRequirementsButton.classList.toggle("hidden", isLan);
+
+  try {
+    if (isLan) {
+      await prepareLocalNetwork();
+      return;
+    }
+
+    startButton.disabled = false;
+    settings.open = !relayInput.value || !viewerInput.value;
+    setStatus(relayInput.value
+      ? "Hosting zapamiętany. Naciśnij START, aby rozpocząć udostępnianie."
+      : "Wpisz adresy swojego hostingu w ustawieniach połączenia.");
+    if (localHostInfo) {
+      await window.screenView.stopLocalHost();
+      localHostInfo = undefined;
+    }
+  } catch (error) {
+    console.error("Could not switch connection mode:", error);
+    setStatus(error.message || "Nie udało się zmienić trybu połączenia.");
+  } finally {
+    lanModeButton.disabled = false;
+    hostedModeButton.disabled = false;
+  }
 }
 
 async function handleRelayMessage(event) {
@@ -78,19 +191,25 @@ async function handleRelayMessage(event) {
     try {
       message = JSON.parse(event.data);
     } catch {
-      stopSharing("The relay sent an invalid response.", false);
+      stopSharing("Serwer wysłał nieprawidłową odpowiedź.", false);
       return;
     }
     if (message.type === "registered") {
       codeLabel.textContent = message.code;
       pairing.classList.remove("hidden");
       stopButton.classList.remove("hidden");
-      setStatus("Waiting for one viewer. Capture is local until the pairing code is used.");
+      setStatus("Oczekiwanie na jednego odbiorcę. Obraz pozostaje lokalny, dopóki ktoś nie użyje kodu.");
+      try {
+        await updateInviteQr(message.code);
+      } catch (error) {
+        console.error("Could not generate the iPhone invite QR:", error);
+        setStatus("Nie udało się utworzyć QR. Możesz połączyć iPhone’a, wpisując wyświetlony kod ręcznie.");
+      }
       const expiresAt = message.expiresAt;
       const updateCountdown = () => {
         const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-        countdownLabel.textContent = `Code expires in ${remaining} seconds.`;
-        if (remaining === 0) stopSharing("The pairing code expired. Start again to share a new screen.");
+        countdownLabel.textContent = `Kod wygaśnie za ${remaining} s. Połącz tylko z zaufanym urządzeniem.`;
+        if (remaining === 0) stopSharing("Kod wygasł. Wybierz ekran ponownie, aby rozpocząć nową sesję.");
       };
       updateCountdown();
       pairingTimer = setInterval(updateCountdown, 1000);
@@ -100,7 +219,9 @@ async function handleRelayMessage(event) {
       clearInterval(pairingTimer);
       pairingTimer = undefined;
       codeLabel.textContent = "CONNECTED";
-      countdownLabel.textContent = "One viewer connected. This session ends in 2 hours or when you stop sharing.";
+      inviteQr.classList.add("hidden");
+      inviteQrImage.removeAttribute("src");
+      countdownLabel.textContent = "Połączono jedno urządzenie · sesja zakończy się za 2 godziny lub po zatrzymaniu.";
       peer = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
       pendingCandidates = [];
       for (const track of stream.getTracks()) peer.addTrack(track, stream);
@@ -109,14 +230,14 @@ async function handleRelayMessage(event) {
       });
       peer.addEventListener("connectionstatechange", () => {
         if (["failed", "disconnected", "closed"].includes(peer?.connectionState)) {
-          stopSharing("The viewer disconnected. Start again to share a new screen.", false);
+          stopSharing("Odbiorca się rozłączył. Wybierz ekran ponownie, aby rozpocząć nową sesję.", false);
         }
       });
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
       sendSignal("offer", peer.localDescription);
-      sessionTimer = setTimeout(() => stopSharing("The two-hour sharing limit was reached."), 2 * 60 * 60 * 1000);
-      setStatus("Screen sharing is active with one viewer. You can stop it at any time.");
+      sessionTimer = setTimeout(() => stopSharing("Osiągnięto dwugodzinny limit udostępniania."), 2 * 60 * 60 * 1000);
+      setStatus("Ekran jest udostępniany jednej osobie. Możesz zatrzymać transmisję w dowolnej chwili.");
       return;
     }
     if (message.type === "answer" && peer) {
@@ -131,29 +252,58 @@ async function handleRelayMessage(event) {
       return;
     }
     if (message.type === "ended") {
-      stopSharing("The viewer or relay ended the session.", false);
+      stopSharing("Odbiorca lub serwer zakończył sesję.", false);
       return;
     }
     if (message.type === "error") {
       const reason = message.reason === "rate-limited"
-        ? "Too many pairing attempts. Wait a minute before trying again."
-        : "The relay rejected the pairing request.";
+        ? "Zbyt wiele prób parowania. Odczekaj minutę i spróbuj ponownie."
+        : "Serwer odrzucił próbę parowania.";
       stopSharing(reason, false);
     }
 }
 
 startButton.addEventListener("click", async () => {
   let relayUrl;
-  try {
-    relayUrl = new URL(relayInput.value.trim());
-    if (relayUrl.protocol !== "wss:") throw new Error("Enter a secure wss:// relay address.");
-  } catch (error) {
-    setStatus(error.message || "Enter a valid secure wss:// relay address.");
-    return;
+  let viewerUrl;
+  if (connectionMode === "lan") {
+    if (!localHostInfo || !localAddressSelect.value) {
+      setStatus("Serwer lokalny nie jest gotowy. Sprawdź połączenie Wi-Fi i zaporę systemu Windows.");
+      return;
+    }
+    updateLocalAddresses();
+    relayUrl = new URL(activeRelayUrl);
+    viewerUrl = new URL(activeViewerUrl);
+  } else {
+    try {
+      const relayAddress = relayInput.value.trim();
+      const viewerAddress = viewerInput.value.trim();
+      if (!relayAddress) throw new Error("Wpisz adres serwera WSS w Ustawieniach połączenia.");
+      if (!viewerAddress) throw new Error("Wpisz adres strony HTTPS dla iPhone’a.");
+      relayUrl = new URL(relayAddress);
+      if (relayUrl.protocol !== "wss:") throw new Error("Wpisz bezpieczny adres serwera rozpoczynający się od wss://.");
+      viewerUrl = new URL(viewerAddress);
+      if (viewerUrl.protocol !== "https:" || viewerUrl.username || viewerUrl.password) {
+        throw new Error("Link aplikacji na iPhonie musi używać HTTPS.");
+      }
+    } catch (error) {
+      setStatus(error.message || "Wpisz poprawny adres bezpiecznego serwera.");
+      settings.open = true;
+      if (!relayInput.value.trim()) relayInput.focus();
+      else viewerInput.focus();
+      return;
+    }
+    localStorage.setItem("hosting-relay-url", relayUrl.toString().replace(/\/$/, ""));
+    localStorage.setItem("viewer-url", viewerUrl.toString());
   }
+  activeRelayUrl = relayUrl.toString();
+  activeViewerUrl = viewerUrl.toString();
   startButton.disabled = true;
+  lanModeButton.disabled = true;
+  hostedModeButton.disabled = true;
   relayInput.disabled = true;
-  setStatus("Choose a screen or window in the Windows screen picker. Nothing is shared until you choose.");
+  viewerInput.disabled = true;
+  setStatus("Wybierz ekran lub okno w systemowym oknie Windows. Udostępnianie zacznie się dopiero po Twojej zgodzie.");
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: { ideal: 15, max: 30 } },
@@ -161,16 +311,91 @@ startButton.addEventListener("click", async () => {
     });
   } catch (error) {
     startButton.disabled = false;
+    lanModeButton.disabled = false;
+    hostedModeButton.disabled = false;
     relayInput.disabled = false;
-    setStatus(error.name === "NotAllowedError" ? "Screen sharing was canceled; nothing was shared." : `Screen sharing could not start: ${error.message}`);
+    viewerInput.disabled = false;
+    setStatus(error.name === "NotAllowedError" ? "Anulowano wybór. Żaden ekran nie został udostępniony." : `Nie udało się udostępnić ekranu: ${error.message}`);
     return;
   }
   for (const track of stream.getTracks()) {
-    track.addEventListener("ended", () => stopSharing("Screen sharing stopped from the Windows screen-sharing indicator."), { once: true });
+    track.addEventListener("ended", () => stopSharing("Udostępnianie zatrzymano z systemowego wskaźnika Windows."), { once: true });
   }
-  localStorage.setItem("relay-url", relayUrl.toString().replace(/\/$/, ""));
-  connectToRelay(relayUrl.toString());
+  connectToRelay(connectionMode === "lan"
+    ? `ws://127.0.0.1:${localHostInfo.port}/`
+    : activeRelayUrl);
 });
 
-stopButton.addEventListener("click", () => stopSharing("You stopped sharing the screen."));
-window.addEventListener("beforeunload", () => stopSharing("The host window closed."));
+checkRequirementsButton.addEventListener("click", async () => {
+  let relayUrl;
+  let viewerUrl;
+  try {
+    const relayAddress = relayInput.value.trim();
+    const viewerAddress = viewerInput.value.trim();
+    if (!relayAddress || !viewerAddress) throw new Error("Uzupełnij adres serwera WSS i adres aplikacji HTTPS.");
+    relayUrl = new URL(relayAddress);
+    viewerUrl = new URL(viewerAddress);
+    if (relayUrl.protocol !== "wss:" || viewerUrl.protocol !== "https:") {
+      throw new Error("Wymagany jest bezpieczny serwer WSS oraz adres aplikacji HTTPS.");
+    }
+  } catch (error) {
+    settings.open = true;
+    setStatus(error.message || "Uzupełnij adresy serwera i aplikacji.");
+    return;
+  }
+
+  checkRequirementsButton.disabled = true;
+  setStatus("Sprawdzanie połączenia z serwerem…");
+  const probe = new WebSocket(relayUrl.toString());
+  const timeout = setTimeout(() => probe.close(), 8000);
+  probe.addEventListener("open", () => {
+    clearTimeout(timeout);
+    probe.close();
+    setStatus("Serwer WSS odpowiada. Program ma wbudowane wymagane środowisko; osobna instalacja Node.js nie jest potrzebna.");
+    checkRequirementsButton.disabled = false;
+  }, { once: true });
+  probe.addEventListener("error", () => {
+    clearTimeout(timeout);
+    setStatus("Nie można połączyć się z serwerem WSS. Sprawdź adres, certyfikat TLS i połączenie internetowe.");
+    checkRequirementsButton.disabled = false;
+  }, { once: true });
+  probe.addEventListener("close", () => {
+    clearTimeout(timeout);
+    if (checkRequirementsButton.disabled) {
+      setStatus("Serwer WSS nie odpowiedział. Sprawdź adres i połączenie internetowe.");
+      checkRequirementsButton.disabled = false;
+    }
+  }, { once: true });
+});
+
+lanModeButton.addEventListener("click", () => { void setConnectionMode("lan"); });
+hostedModeButton.addEventListener("click", () => { void setConnectionMode("hosted"); });
+localAddressSelect.addEventListener("change", updateLocalAddresses);
+void setConnectionMode(connectionMode === "hosted" ? "hosted" : "lan");
+
+copyCodeButton.addEventListener("click", async () => {
+  const code = codeLabel.textContent;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(code);
+    } else {
+      const field = document.createElement("textarea");
+      field.value = code;
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.append(field);
+      field.select();
+      const copied = document.execCommand("copy");
+      field.remove();
+      if (!copied) throw new Error("Clipboard copy was not available.");
+    }
+    copyCodeButton.textContent = "Skopiowano ✓";
+    setTimeout(() => { copyCodeButton.textContent = "Kopiuj kod"; }, 1800);
+  } catch (error) {
+    console.error("Could not copy the pairing code:", error);
+    setStatus("Nie udało się skopiować kodu. Zaznacz go i skopiuj ręcznie.");
+  }
+});
+
+stopButton.addEventListener("click", () => stopSharing("Udostępnianie ekranu zostało zatrzymane."));
+window.addEventListener("beforeunload", () => stopSharing("Zamknięto okno aplikacji."));

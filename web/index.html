@@ -1,36 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="pl">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101522">
-    <meta name="description" content="Consent-based, view-only Windows screen sharing on iPhone.">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: wss:; media-src 'self' blob:; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+    <meta name="description" content="Podgląd ekranu Windows na iPhonie, tylko za zgodą gospodarza.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: wss: ws:; media-src 'self' blob:; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="stylesheet" href="./styles.css">
-    <title>Screen View</title>
+    <title>Screen View — podgląd ekranu</title>
   </head>
   <body>
     <main class="shell">
       <header>
-        <p class="eyebrow">PRIVATE SCREEN SHARING</p>
+        <p class="eyebrow">PRYWATNE UDOSTĘPNIANIE EKRANU</p>
         <h1>Screen View</h1>
-        <p class="intro">Watch a Windows screen that its owner chooses to share. Viewing only — no remote controls.</p>
+        <p class="intro">Oglądaj ekran Windows wybrany przez jego właściciela. Tylko podgląd — bez zdalnego sterowania.</p>
       </header>
       <section class="card" aria-labelledby="connect-title">
-        <h2 id="connect-title">Connect to a Windows host</h2>
-        <label for="relay-url">Secure relay address</label>
-        <input id="relay-url" type="url" inputmode="url" autocomplete="url" placeholder="wss://relay.example.com">
-        <label for="pairing-code">One-time pairing code</label>
-        <input id="pairing-code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="24" placeholder="Paste the code shown on Windows">
-        <button id="connect-button" type="button">Connect to shared screen</button>
-        <p id="status" class="status" role="status" aria-live="polite">Enter the relay address and code from the Windows host.</p>
+        <h2 id="connect-title">Połącz z komputerem Windows</h2>
+        <label for="relay-url">Adres serwera połączenia</label>
+        <input id="relay-url" type="url" inputmode="url" autocomplete="url" placeholder="wss://serwer.example lub adres z kodu QR">
+        <label for="pairing-code">Jednorazowy kod parowania</label>
+        <input id="pairing-code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="24" placeholder="Wpisz kod pokazany w aplikacji Windows">
+        <p class="network-note">W sieci lokalnej połączenie używa nieszyfrowanego HTTP/WS — kod i sygnalizacja mogą być widoczne w Wi-Fi. Sam strumień wideo WebRTC jest szyfrowany.</p>
+        <button id="connect-button" type="button">Połącz z udostępnionym ekranem</button>
+        <p id="status" class="status" role="status" aria-live="polite">Wpisz adres serwera i kod z aplikacji Windows albo zeskanuj kod QR.</p>
       </section>
-      <section id="viewer" class="viewer hidden" aria-label="Shared Windows screen">
+      <section id="viewer" class="viewer hidden" aria-label="Udostępniony ekran Windows">
         <video id="screen" autoplay playsinline></video>
-        <button id="disconnect-button" class="secondary" type="button">End viewing session</button>
+        <button id="disconnect-button" class="secondary" type="button">Zakończ podgląd</button>
       </section>
-      <footer>Both devices must be online. The host approves sharing and can stop it at any time.</footer>
+      <footer>Właściciel komputera wybiera ekran i może zatrzymać udostępnianie w dowolnej chwili. Brak sterowania urządzeniem.</footer>
     </main>
     <script src="./app.js" defer></script>
   </body>

@@ -1,6 +1,6 @@
 {
   "name": "screen-view-windows",
-  "version": "1.0.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Consent-based, view-only Windows screen-sharing host",
   "author": "00adas-gamedesign",
@@ -8,7 +8,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.js && node --check renderer.js",
+    "check": "node --check main.js && node --check preload.js && node --check lan-server.cjs && node --check renderer.js",
+    "test": "node --test",
     "build:win": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
@@ -18,19 +19,41 @@
   "build": {
     "publish": [],
     "appId": "org.00adasgamedesign.screenview",
-    "productName": "Screen View",
+    "productName": "Screen View Beta 0.1.1",
+    "artifactName": "Screen-View-Beta-0.1.1-Setup.${ext}",
     "directories": {
       "output": "dist"
     },
     "files": [
       "main.js",
+      "lan-server.cjs",
+      "preload.js",
+      "relay-core.cjs",
       "renderer.js",
       "index.html",
       "styles.css",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "../web",
+        "to": "web",
+        "filter": ["**/*"]
+      }
+    ],
     "win": {
       "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Screen View Beta 0.1.1"
     }
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.3"
   }
 }

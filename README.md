@@ -1,72 +1,65 @@
 # iOS Remote Control — Screen View
 
-Zdalny, **wyłącznie podglądowy** obraz ekranu komputera Windows na iPhonie. Aplikacja na iPhone’a jest instalowaną aplikacją webową PWA, program na Windows — aplikacją Electron. Niewielki serwer WebSocket paruje urządzenia i przekazuje sygnalizację WebRTC; obraz ekranu przesyłany jest bezpośrednio między urządzeniami.
+Udostępniaj ekran Windows na iPhonie **wyłącznie do podglądu**. Komputer wybiera ekran w natywnym oknie Windows; iPhone nie może sterować myszą ani klawiaturą. Gospodarz może zatrzymać każdą sesję.
 
-> **Zakres:** iPhone nie może sterować komputerem. Aplikacja nie obsługuje myszy, klawiatury, schowka, przesyłania plików, powłoki systemowej, dostępu bez nadzoru ani działania w tle. Użytkownik Windows rozpoczyna każdą sesję, wybiera ekran lub okno w natywnym oknie wyboru i może w dowolnej chwili zatrzymać udostępnianie.
+## Tryb lokalny — bez hostingu i kont
 
-## Wymagania
+Tryb lokalny działa bezpośrednio w prywatnej sieci Wi-Fi. Windows udostępnia jednocześnie stronę podglądu i przekaźnik parowania, więc nie trzeba wdrażać serwera w chmurze.
 
-- Node.js 20.19 lub nowszy oraz npm.
-- Windows 10/11 do uruchomienia aplikacji hosta.
-- Aktualna przeglądarka Safari w iOS obsługująca WebRTC. Aby zainstalować aplikację, udostępnij ją przez HTTPS, a następnie wybierz **Udostępnij → Dodaj do ekranu początkowego**.
-- Dostępny przez HTTPS/WSS serwer statyczny dla aplikacji i serwer sygnalizacyjny. Połączenie WebRTC zwykle przesyła obraz bezpośrednio między urządzeniami; w sieciach blokujących takie połączenia może być potrzebny serwer TURN.
+1. Zbuduj instalator ze źródeł według sekcji [Rozwój i budowanie](#rozwój-i-budowanie).
+2. Połącz komputer i iPhone’a z tą samą, zaufaną siecią Wi-Fi.
+3. Otwórz aplikację Windows. W trybie **Sieć lokalna** wybierz adres Wi-Fi, kliknij **START**, a potem wybierz i zatwierdź ekran lub okno w systemowym oknie Windows.
+4. Zeskanuj kod QR wyświetlony w aplikacji Windows. Otworzy on stronę podglądu w Safari i automatycznie połączy się z jednorazowym kodem sesji. Możesz też wpisać adres i kod ręcznie.
+5. Zatrzymaj sesję przyciskiem Windows albo iPhone’a; zamknięcie którejkolwiek aplikacji również kończy połączenie.
 
-## Uruchomienie lokalne
+Zezwól aplikacji na komunikację w **sieciach prywatnych** w Zaporze Windows. Tryb lokalny używa HTTP i WebSocket bez TLS: kod parowania oraz sygnalizacja mogą być podsłuchane przez inne urządzenie w Wi-Fi. Strumień obrazu jest przesyłany bezpośrednio przez WebRTC z szyfrowaniem DTLS-SRTP. Korzystaj wyłącznie z zaufanej sieci; nie używaj tego trybu w publicznym Wi-Fi. Strona lokalna działa w Safari, ale HTTP nie pozwala zainstalować jej jako aplikacji PWA na ekranie początkowym.
 
-W katalogu głównym repozytorium:
+## Tryb własnego hostingu
+
+Tryb **Mój hosting** jest przeznaczony do połączeń przez Internet. Wymaga publicznej strony PWA pod HTTPS i serwera sygnalizacyjnego za HTTPS/WSS. Wpisz oba adresy w ustawieniach aplikacji Windows. Workflow GitHub Actions publikuje zawartość `web/` w GitHub Pages; witryna Pages jest włączana przez workflow. Serwer przekaźnikowy trzeba wdrożyć oddzielnie. Ten projekt nie zawiera wdrożonego serwera WSS ani usługi TURN.
+
+Serwer z katalogu `server/` nasłuchuje na porcie `8787` (lub `PORT`) i udostępnia `GET /health`. Nie wystawiaj go bezpośrednio do Internetu — umieść go za odwrotnym proxy TLS obsługującym WebSocket Upgrade i użyj adresu `wss://`:
 
 ```powershell
 npm install
-npm run test
-npm run check
-```
-
-W pierwszym terminalu uruchom serwer sygnalizacyjny:
-
-```powershell
 $env:PORT = "8787"
 npm run start:server
 ```
 
-Serwer nasłuchuje na porcie `8787` (lub wskazanym przez `PORT`) i udostępnia `GET /health`. Lokalnie używa zwykłego WebSocket; **nie wystawiaj go bezpośrednio do internetu**. Umieść go za odwrotnym proxy TLS obsługującym WebSocket Upgrade i użyj uzyskanego adresu `wss://` w obu aplikacjach. Ten sam adres musi być osiągalny z komputera Windows i iPhone’a.
+W razie restrykcyjnego NAT-u lub zapory skonfiguruj własny serwer TURN. STUN domyślnie korzysta z `stun.l.google.com:19302`; operator STUN może poznać publiczne adresy IP urządzeń, ale nie otrzymuje obrazu.
 
-W kolejnym terminalu uruchom hosta Windows:
+## Rozwój i budowanie
 
-```powershell
-npm run start:windows
-```
-
-Wpisz bezpieczny adres przekaźnika i naciśnij **Choose screen and create code**. Natywne okno Windows pokazuje po jednym ekranie lub oknie naraz; wybierz **Share this source**, aby je zatwierdzić, albo anuluj. Dopiero po zatwierdzeniu aplikacja rejestruje losowy, jednorazowy kod parowania ważny przez trzy minuty. Wpisz ten sam adres przekaźnika i kod w aplikacji na iPhonie. Kod może wykorzystać tylko jeden odbiorca. Gospodarz może zakończyć udostępnianie w dowolnym momencie, a zamknięcie którejkolwiek aplikacji kończy sesję.
-
-Aplikacja na iPhone’a to statyczna zawartość katalogu `web/`. Opublikuj ją na serwerze HTTPS; wdrażanie do GitHub Pages opisuje workflow `.github/workflows/pages.yml`. Przy pierwszym połączeniu wpisz adres `wss://` oraz kod widoczny w aplikacji Windows.
-
-## Instalator Windows
+Wymagany jest Node.js 20.19+ i npm. Sam instalator Windows zawiera runtime Electron — użytkownik końcowy nie musi instalować Node.js.
 
 ```powershell
 npm install
+npm test
+npm run check
+npm run start:windows
+```
+
+Zbuduj instalator NSIS na Windows:
+
+```powershell
 npm run build:windows
 ```
 
-Instalator NSIS powstanie w `windows/dist/`. Aplikacja nadal wymaga dostępnego, zabezpieczonego TLS serwera sygnalizacyjnego — instalator go nie zawiera ani nie uruchamia.
+Gotowy instalator znajduje się w `windows/dist/`. Workflow w `.github/workflows/pages.yml` publikuje PWA po scaleniu zmian `web/` do gałęzi `main`.
 
-## Wdrożenie serwera sygnalizacyjnego
+## Składniki
 
-Uruchom workspace `server/` w Node.js na hoście obsługującym WebSocket Upgrade; w razie potrzeby ustaw `PORT`. Zakończ TLS na platformie hostingowej lub odwrotnym proxy i podaj aplikacjom adres `wss://`. Serwer nie przechowuje kont: stan parowania jest trzymany w pamięci i znika po restarcie procesu. Wdrożenie powinno wymuszać HTTPS/WSS, w razie potrzeby ograniczać dostęp oraz stosować dodatkowe limity ruchu na brzegu sieci.
+- `web/` — responsywna aplikacja webowa/PWA do podglądu na iPhonie.
+- `windows/` — aplikacja gospodarza Windows, LAN HTTP/WebSocket, kod QR i konfiguracja instalatora.
+- `server/` — przekaźnik parowania oraz sygnalizacji dla własnego hostingu.
 
-Przekaźnik generuje 80-bitowe losowe kody szesnastkowe, dopuszcza jednego odbiorcę, wygasza nieużyte kody po trzech minutach, ogranicza liczbę rejestracji z jednego adresu i kończy sesje po dwóch godzinach. Sygnalizacja dopuszcza tylko SDP wideo i kandydatów ICE; serwer nie przesyła obrazu ani poleceń sterujących. Bezpośrednie połączenie WebRTC może nie działać za restrykcyjnymi zaporami lub NAT-em — w takim środowisku należy skonfigurować własny serwer TURN.
+Kody parowania mają 80 bitów losowości, są jednorazowe i wygasają po trzech minutach. Przekaźnik przyjmuje jednego odbiorcę, ogranicza liczbę nowych sesji i nie przekazuje obrazu. Sesja kończy się po dwóch godzinach. Aplikacja nie ma logowania, zdalnego sterowania, dostępu do plików ani powłoki systemowej.
 
-Obie aplikacje domyślnie używają publicznego serwera STUN Google (`stun.l.google.com:19302`) do wykrywania tras sieciowych. Operator STUN może zobaczyć publiczne adresy IP urządzeń, ale nie otrzymuje obrazu ekranu. W środowisku wymagającym własnej infrastruktury zmień konfigurację ICE na własny serwer STUN/TURN.
+## Ograniczenia i prywatność
 
-## Struktura repozytorium
-
-- `web/` — responsywna, instalowalna aplikacja PWA do podglądu na iPhonie.
-- `windows/` — host Windows i konfiguracja instalatora NSIS.
-- `server/` — serwer jednorazowego parowania i sygnalizacji WebRTC.
-
-## Ograniczenia
-
-- Repozytorium zawiera kod źródłowy i konfigurację budowania, ale nie opublikowany instalator ani wdrożony serwer przekaźnikowy.
-- Przed połączeniem iPhone’a należy wdrożyć przekaźnik TLS oraz hosting aplikacji PWA przez HTTPS.
-- Projekt nie zawiera serwera TURN i nie gwarantuje połączenia przez każdą zaporę/NAT.
-- Dostępność przechwytywania ekranu zależy od Windows, Electron i wybranego ekranu/okna. Użytkownik musi zatwierdzić każdą sesję w oknie wyboru Windows.
-- Kody są krótkotrwałe i jednorazowe, ale prototyp nie ma kont użytkowników ani systemu tożsamości urządzeń.
+- Weryfikuj, że odbiorca jest zaufany, zanim wybierzesz ekran do udostępniania.
+- Lokalna sygnalizacja nie jest szyfrowana i jest ograniczona do prywatnych adresów IPv4. Urządzenia muszą być w sieci, która pozwala im się komunikować. Wybór tej opcji oznacza akceptację ryzyka podsłuchu kodu i sygnalizacji.
+- Użyj HTTPS/WSS dla instalowalnej PWA i połączeń przez Internet.
+- Połączenie WebRTC może nie działać za każdą zaporą lub konfiguracją NAT.
+- Repozytorium nie dostarcza wdrożonego przekaźnika ani serwera TURN.
+- Projekt jest przedpremierowy; instalator Windows jest niepodpisany.

@@ -41,17 +41,24 @@ function sendSignal(type, payload) {
 
 function connect() {
   let relayUrl;
+  let sameOriginLanSocket;
   try {
     relayUrl = new URL(relayInput.value.trim());
-    if (relayUrl.protocol !== "wss:") throw new Error("Use a secure wss:// relay address.");
+    sameOriginLanSocket = location.protocol === "http:"
+      && relayUrl.protocol === "ws:"
+      && relayUrl.hostname === location.hostname
+      && relayUrl.port === location.port;
+    if (relayUrl.username || relayUrl.password || (relayUrl.protocol !== "wss:" && !sameOriginLanSocket)) {
+      throw new Error("Użyj serwera wss:// albo tego samego lokalnego adresu ws:// co strona.");
+    }
   } catch (error) {
-    setStatus(error.message || "Enter a valid secure wss:// relay address.");
+    setStatus(error.message || "Wpisz poprawny adres serwera wss:// lub adres lokalny z kodu QR.");
     return;
   }
 
   const code = codeInput.value.trim().toUpperCase();
   if (!/^[A-F0-9]{20}$/.test(code)) {
-    setStatus("The pairing code must contain 20 hexadecimal characters.");
+    setStatus("Kod parowania musi zawierać 20 znaków szesnastkowych.");
     return;
   }
 
@@ -59,26 +66,28 @@ function connect() {
   connectButton.disabled = true;
   relayInput.disabled = true;
   codeInput.disabled = true;
-  setStatus("Connecting securely to the relay…");
+  setStatus(sameOriginLanSocket
+    ? "Łączenie z lokalnym serwerem. Kod i sygnalizacja nie są szyfrowane…"
+    : "Łączenie z bezpiecznym serwerem połączenia…");
   socket = new WebSocket(relayUrl);
 
   socket.addEventListener("open", () => {
     socket.send(JSON.stringify({ type: "join", code }));
-    setStatus("Checking the one-time pairing code…");
+    setStatus("Sprawdzanie jednorazowego kodu parowania…");
   }, { once: true });
 
   socket.addEventListener("message", (event) => {
     void handleRelayMessage(event).catch((error) => {
       console.error("WebRTC signaling failed:", error);
-      closeSession("Could not establish the video connection.", false);
+      closeSession("Nie udało się nawiązać połączenia wideo.", false);
     });
   });
 
   socket.addEventListener("close", () => {
-    if (socket) closeSession("Disconnected from the relay.", false);
+    if (socket) closeSession("Rozłączono z serwerem połączenia.", false);
   });
   socket.addEventListener("error", () => {
-    closeSession("Could not reach the relay. Check the address and network.", false);
+    closeSession("Nie można połączyć się z serwerem. Sprawdź adres i sieć.", false);
   });
 }
 
@@ -87,7 +96,7 @@ async function handleRelayMessage(event) {
     try {
       message = JSON.parse(event.data);
     } catch {
-      closeSession("The relay sent an invalid message.", false);
+      closeSession("Serwer wysłał nieprawidłową wiadomość.", false);
       return;
     }
 
@@ -98,15 +107,15 @@ async function handleRelayMessage(event) {
       peer.addEventListener("track", (trackEvent) => {
         video.srcObject = trackEvent.streams[0];
         viewer.classList.remove("hidden");
-        setStatus("Connected. This session is view-only.");
-        video.play().catch(() => setStatus("Tap the video to start playback."));
+        setStatus("Połączono. Strumień wideo jest szyfrowany; sesja działa tylko w trybie podglądu.");
+        video.play().catch(() => setStatus("Dotknij obrazu, aby rozpocząć odtwarzanie."));
       });
       peer.addEventListener("icecandidate", ({ candidate }) => {
         if (candidate) sendSignal("ice", candidate);
       });
       peer.addEventListener("connectionstatechange", () => {
         if (["failed", "disconnected", "closed"].includes(peer?.connectionState)) {
-          closeSession("The screen-sharing connection ended.", false);
+          closeSession("Połączenie z udostępnionym ekranem zostało zakończone.", false);
         }
       });
       return;
@@ -126,19 +135,30 @@ async function handleRelayMessage(event) {
       return;
     }
     if (message.type === "ended") {
-      closeSession("The Windows host ended the sharing session.", false);
+      closeSession("Właściciel komputera zakończył sesję.", false);
       return;
     }
     if (message.type === "error") {
       closeSession(message.reason === "invalid-or-expired-code"
-        ? "That pairing code is invalid, expired, or already used."
-        : "The relay rejected the connection.", false);
+        ? "Kod jest nieprawidłowy, wygasł albo został już użyty."
+        : "Serwer odrzucił połączenie.", false);
     }
 }
 
 connectButton.addEventListener("click", connect);
-disconnectButton.addEventListener("click", () => closeSession("You ended the viewing session."));
-window.addEventListener("pagehide", () => closeSession("Viewing ended when the page closed."));
+disconnectButton.addEventListener("click", () => closeSession("Zakończono podgląd ekranu."));
+window.addEventListener("pagehide", () => closeSession("Podgląd zakończył się po zamknięciu strony."));
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("./sw.js").catch((error) => console.error("Service worker registration failed:", error));
+}
+
+const invite = new URLSearchParams(location.hash.slice(1));
+const inviteRelay = invite.get("relay");
+const inviteCode = invite.get("code");
+if (inviteRelay && inviteCode) {
+  history.replaceState(null, "", location.pathname + location.search);
+  relayInput.value = inviteRelay;
+  codeInput.value = inviteCode.toUpperCase();
+  setStatus("Zeskanowano kod QR. Łączenie z udostępnionym ekranem…");
+  connect();
 }
