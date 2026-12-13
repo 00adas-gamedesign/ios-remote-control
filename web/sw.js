@@ -1,4 +1,4 @@
-const CACHE = "screen-view-v1";
+const CACHE = "screen-view-v2";
 const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {

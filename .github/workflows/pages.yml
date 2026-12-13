@@ -7,6 +7,17 @@ on:
       - "web/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
+    inputs:
+      publish_windows_release:
+        description: Build and attach the Windows installer to an existing draft prerelease
+        required: false
+        type: boolean
+        default: false
+      release_tag:
+        description: Existing prerelease tag to publish
+        required: false
+        type: string
+        default: v0.1.2
 
 permissions:
   contents: read
@@ -19,6 +30,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.publish_windows_release }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -26,8 +38,44 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  publish-windows-release:
+    if: inputs.publish_windows_release
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - run: npm run build:windows
+      - name: Upload and publish the prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid release tag.' }
+          $release = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json tagName,isDraft,isPrerelease,assets | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $release.isDraft -or -not $release.isPrerelease -or $release.tagName -ne $env:RELEASE_TAG) { throw 'The target must be an existing draft prerelease.' }
+          $package = Get-Content windows/package.json -Raw | ConvertFrom-Json
+          if ($env:RELEASE_TAG -ne "v$($package.version)") { throw 'Release tag and package version do not match.' }
+          $asset = "windows/dist/Screen-View-Beta-$($package.version)-Setup.exe"
+          if ($release.assets.name -contains (Split-Path $asset -Leaf)) { throw 'The installer asset already exists on the release.' }
+          gh release upload $env:RELEASE_TAG $asset --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $env:RELEASE_TAG --draft=false --repo $env:GITHUB_REPOSITORY
+          exit $LASTEXITCODE

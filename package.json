@@ -1,6 +1,6 @@
 {
   "name": "ios-remote-control",
-  "version": "1.0.0",
+  "version": "0.1.2",
   "private": true,
   "repository": {
     "type": "git",
@@ -15,7 +15,7 @@
     "start:server": "npm run start --workspace @ios-remote-control/server",
     "start:windows": "npm run start --workspace screen-view-windows",
     "build:windows": "npm run build:win --workspace screen-view-windows",
-    "test": "npm run test --workspace @ios-remote-control/server",
+    "test": "npm run test --workspace @ios-remote-control/server && npm run test --workspace screen-view-windows",
     "check": "npm run check --workspace @ios-remote-control/server && npm run check --workspace screen-view-windows && node --check web/app.js && node --check web/sw.js"
   }
 }

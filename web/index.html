@@ -1,36 +1,76 @@
 <!doctype html>
-<html lang="en">
+<html lang="pl">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#101522">
-    <meta name="description" content="Consent-based, view-only Windows screen sharing on iPhone.">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: wss:; media-src 'self' blob:; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+    <meta name="theme-color" content="#0a1020">
+    <meta name="description" content="Prywatny podgląd ekranu Windows na iPhonie — zawsze za zgodą gospodarza i bez zdalnego sterowania.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: wss: ws:; media-src 'self' blob:; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="stylesheet" href="./styles.css">
-    <title>Screen View</title>
+    <title>Screen View — Beta 0.1.2</title>
   </head>
   <body>
     <main class="shell">
-      <header>
-        <p class="eyebrow">PRIVATE SCREEN SHARING</p>
-        <h1>Screen View</h1>
-        <p class="intro">Watch a Windows screen that its owner chooses to share. Viewing only — no remote controls.</p>
+      <header class="page-header">
+        <a class="brand" href="./" aria-label="Screen View — strona główna">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <rect x="3.5" y="5" width="25" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M11 28h10M16 23v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M9.3 14s2.3-4 6.7-4 6.7 4 6.7 4-2.3 4-6.7 4-6.7-4-6.7-4Z" stroke="currentColor" stroke-width="1.6"/>
+              <circle cx="16" cy="14" r="1.8" fill="currentColor"/>
+            </svg>
+          </span>
+          <span>screen<span class="brand-light">view</span></span>
+        </a>
+        <span class="release-label"><i></i> BETA 0.1.2 · LIVE VIEW</span>
+      </header>
+      <section class="hero" aria-labelledby="page-title">
+        <p class="eyebrow"><span></span> PODGLĄD ZA ZGODĄ WŁAŚCICIELA</p>
+        <h1 id="page-title">Twój komputer,<br><span>na wyciągnięcie wzroku.</span></h1>
+        <p class="intro">Oglądaj ekran Windows wybrany przez jego właściciela. Bez zdalnego sterowania — tylko bezpieczny podgląd na żywo.</p>
+        <div class="trust-pills" aria-label="Zasady sesji">
+          <span><b>✓</b> Tylko podgląd</span>
+          <span><b>✓</b> Zgoda przy każdej sesji</span>
+        </div>
       </header>
       <section class="card" aria-labelledby="connect-title">
-        <h2 id="connect-title">Connect to a Windows host</h2>
-        <label for="relay-url">Secure relay address</label>
-        <input id="relay-url" type="url" inputmode="url" autocomplete="url" placeholder="wss://relay.example.com">
-        <label for="pairing-code">One-time pairing code</label>
-        <input id="pairing-code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="24" placeholder="Paste the code shown on Windows">
-        <button id="connect-button" type="button">Connect to shared screen</button>
-        <p id="status" class="status" role="status" aria-live="polite">Enter the relay address and code from the Windows host.</p>
+        <div class="card-heading">
+          <span class="step-number">01</span>
+          <div>
+            <h2 id="connect-title">Połącz z komputerem</h2>
+            <p>Wpisz kod z aplikacji Windows lub zeskanuj jej kod QR.</p>
+          </div>
+        </div>
+        <label for="relay-url">Adres serwera połączenia</label>
+        <input id="relay-url" type="url" inputmode="url" autocomplete="url" placeholder="wss://serwer.example lub adres z kodu QR">
+        <label for="pairing-code">Jednorazowy kod parowania</label>
+        <input id="pairing-code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="24" placeholder="Wpisz kod pokazany w aplikacji Windows">
+        <p class="network-note">W sieci lokalnej połączenie używa nieszyfrowanego HTTP/WS — kod i sygnalizacja mogą być widoczne w Wi-Fi. Sam strumień wideo WebRTC jest szyfrowany.</p>
+        <button id="connect-button" class="primary-button" type="button">
+          <span>Połącz z ekranem</span><span class="button-arrow" aria-hidden="true">→</span>
+        </button>
+        <p id="status" class="status" role="status" aria-live="polite"><i></i><span>Wpisz adres serwera i kod z aplikacji Windows albo zeskanuj kod QR.</span></p>
       </section>
-      <section id="viewer" class="viewer hidden" aria-label="Shared Windows screen">
-        <video id="screen" autoplay playsinline></video>
-        <button id="disconnect-button" class="secondary" type="button">End viewing session</button>
+      <section id="viewer" class="viewer hidden" aria-label="Udostępniony ekran Windows">
+        <div class="viewer-heading">
+          <div>
+            <span class="live-label"><i></i> NA ŻYWO</span>
+            <h2>Ekran komputera</h2>
+          </div>
+          <button id="fullscreen-button" class="fullscreen-button" type="button" aria-label="Otwórz podgląd na pełnym ekranie">⛶ <span>Pełny ekran</span></button>
+        </div>
+        <div class="video-stage"><video id="screen" autoplay playsinline></video></div>
+        <div class="viewer-actions">
+          <p>Sesja jest tylko do podglądu. Właściciel może ją zakończyć w każdej chwili.</p>
+          <button id="disconnect-button" class="secondary" type="button">Zakończ podgląd</button>
+        </div>
       </section>
-      <footer>Both devices must be online. The host approves sharing and can stop it at any time.</footer>
+      <footer>
+        <span class="footer-lock" aria-hidden="true">◈</span>
+        <span>Właściciel wybiera ekran. Bez dostępu do myszy, klawiatury ani plików.</span>
+      </footer>
     </main>
     <script src="./app.js" defer></script>
   </body>
