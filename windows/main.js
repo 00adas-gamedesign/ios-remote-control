@@ -1,4 +1,4 @@
-const { app, BrowserWindow, desktopCapturer, session, shell, dialog, ipcMain, Menu } = require("electron");
+const { app, BrowserWindow, desktopCapturer, session, shell, dialog, ipcMain, Menu, screen } = require("electron");
 const path = require("node:path");
 const QRCode = require("qrcode");
 const { createLanServer, isPrivateIpv4 } = require("./lan-server.cjs");
@@ -33,12 +33,18 @@ async function stopLocalHost() {
 }
 
 function createWindow() {
+  const { x, y, width: workAreaWidth, height: workAreaHeight } = screen.getPrimaryDisplay().workArea;
+  const width = Math.min(1920, workAreaWidth);
+  const height = Math.min(1080, workAreaHeight);
   mainWindow = new BrowserWindow({
-    width: 1000,
-    height: 850,
-    minWidth: 650,
-    minHeight: 720,
-    title: "Screen View — Beta 0.1.1",
+    x: x + Math.round((workAreaWidth - width) / 2),
+    y: y + Math.round((workAreaHeight - height) / 2),
+    width,
+    height,
+    minWidth: Math.min(760, width),
+    minHeight: Math.min(620, height),
+    frame: false,
+    title: "Screen View — Beta 0.1.2",
     backgroundColor: "#0a0e17",
     webPreferences: {
       nodeIntegration: false,
@@ -84,6 +90,20 @@ app.whenReady().then(() => {
   ipcMain.handle("local-host:stop", async (event) => {
     if (event.sender !== mainWindow?.webContents) throw new Error("Unauthorized local host request.");
     await stopLocalHost();
+  });
+  ipcMain.handle("window:minimize", (event) => {
+    if (event.sender !== mainWindow?.webContents) throw new Error("Unauthorized window control request.");
+    mainWindow.minimize();
+  });
+  ipcMain.handle("window:toggle-maximize", (event) => {
+    if (event.sender !== mainWindow?.webContents) throw new Error("Unauthorized window control request.");
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+    return mainWindow.isMaximized();
+  });
+  ipcMain.handle("window:close", (event) => {
+    if (event.sender !== mainWindow?.webContents) throw new Error("Unauthorized window control request.");
+    mainWindow.close();
   });
 
   const ses = session.defaultSession;

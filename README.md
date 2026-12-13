@@ -1,65 +1,101 @@
-# iOS Remote Control — Screen View
+<p align="center">
+  <img src="https://raw.githubusercontent.com/00adas-gamedesign/ios-remote-control/main/web/icon.svg" width="88" alt="Screen View icon">
+  <br>
+  <strong>SCREEN VIEW</strong>
+  <br>
+  <em>Private, consent-first screen sharing · Windows to iPhone · view only</em>
+</p>
 
-Udostępniaj ekran Windows na iPhonie **wyłącznie do podglądu**. Komputer wybiera ekran w natywnym oknie Windows; iPhone nie może sterować myszą ani klawiaturą. Gospodarz może zatrzymać każdą sesję.
+<p align="center">
+  <a href="https://github.com/00adas-gamedesign/ios-remote-control/releases/tag/v0.1.2">
+    <img src="https://img.shields.io/badge/Download-Beta%20Pre--release%200.1.2-8198ed?style=for-the-badge&logo=windows&logoColor=white" alt="Download Beta Pre-release 0.1.2">
+  </a>
+</p>
 
-## Tryb lokalny — bez hostingu i kont
+<p align="center"><a href="#english">English</a> · <a href="#polski">Polski</a></p>
 
-Tryb lokalny działa bezpośrednio w prywatnej sieci Wi-Fi. Windows udostępnia jednocześnie stronę podglądu i przekaźnik parowania, więc nie trzeba wdrażać serwera w chmurze.
+---
 
-1. Zbuduj instalator ze źródeł według sekcji [Rozwój i budowanie](#rozwój-i-budowanie).
-2. Połącz komputer i iPhone’a z tą samą, zaufaną siecią Wi-Fi.
-3. Otwórz aplikację Windows. W trybie **Sieć lokalna** wybierz adres Wi-Fi, kliknij **START**, a potem wybierz i zatwierdź ekran lub okno w systemowym oknie Windows.
-4. Zeskanuj kod QR wyświetlony w aplikacji Windows. Otworzy on stronę podglądu w Safari i automatycznie połączy się z jednorazowym kodem sesji. Możesz też wpisać adres i kod ręcznie.
-5. Zatrzymaj sesję przyciskiem Windows albo iPhone’a; zamknięcie którejkolwiek aplikacji również kończy połączenie.
+## English
 
-Zezwól aplikacji na komunikację w **sieciach prywatnych** w Zaporze Windows. Tryb lokalny używa HTTP i WebSocket bez TLS: kod parowania oraz sygnalizacja mogą być podsłuchane przez inne urządzenie w Wi-Fi. Strumień obrazu jest przesyłany bezpośrednio przez WebRTC z szyfrowaniem DTLS-SRTP. Korzystaj wyłącznie z zaufanej sieci; nie używaj tego trybu w publicznym Wi-Fi. Strona lokalna działa w Safari, ale HTTP nie pozwala zainstalować jej jako aplikacji PWA na ekranie początkowym.
+Screen View lets a Windows user share a chosen screen or window with an iPhone. The host approves every capture in the native Windows picker and can stop sharing at any time. The iPhone is a **live viewer only**: no remote keyboard or mouse, shell, file access, or PC-control endpoints.
 
-## Tryb własnego hostingu
+### Get started
 
-Tryb **Mój hosting** jest przeznaczony do połączeń przez Internet. Wymaga publicznej strony PWA pod HTTPS i serwera sygnalizacyjnego za HTTPS/WSS. Wpisz oba adresy w ustawieniach aplikacji Windows. Workflow GitHub Actions publikuje zawartość `web/` w GitHub Pages; witryna Pages jest włączana przez workflow. Serwer przekaźnikowy trzeba wdrożyć oddzielnie. Ten projekt nie zawiera wdrożonego serwera WSS ani usługi TURN.
+1. Download **Screen-View-Beta-0.1.2-Setup.exe** from the [Beta Pre-release 0.1.2](https://github.com/00adas-gamedesign/ios-remote-control/releases/tag/v0.1.2) page and install it.
+2. Connect the PC and iPhone to the same trusted Wi-Fi network. Allow Screen View through Windows Firewall on private networks.
+3. In the Windows app, choose **Local network**, select the correct network address, press **START**, and approve a screen or window in the Windows picker.
+4. Scan the QR code with the iPhone camera. The responsive viewer opens in Safari and joins with the one-time pairing code. You can also enter the server address and code manually.
+5. Stop the session from either device, or close the app. The pairing code expires after three minutes and accepts one viewer.
 
-Serwer z katalogu `server/` nasłuchuje na porcie `8787` (lub `PORT`) i udostępnia `GET /health`. Nie wystawiaj go bezpośrednio do Internetu — umieść go za odwrotnym proxy TLS obsługującym WebSocket Upgrade i użyj adresu `wss://`:
+The Windows app opens at **1920 × 1080** when the display work area permits; it adapts to smaller displays. The iPhone viewer supports a responsive live preview and fullscreen playback.
+
+### Connection options
+
+- **Local network:** no hosted relay required; Windows serves the viewer and pairing relay on the local network.
+- **Your own hosting:** use a public HTTPS viewer and WSS signaling server. The `server/` relay can be deployed separately behind a TLS reverse proxy. This repository does not provide a hosted relay or TURN service.
+
+### Privacy and security
+
+- Screen capture starts only after the Windows user selects and approves a source. The host can terminate sharing at any time.
+- **LAN signaling is unencrypted:** local HTTP/WebSocket carries the pairing code and signaling data in plaintext and could be observed by other devices on that Wi-Fi. Use only a trusted private network; do not use LAN mode on public Wi-Fi.
+- **WebRTC encrypts the media stream** (DTLS-SRTP). The relay exchanges signaling but does not receive the screen video.
+- Hosted mode requires HTTPS and WSS. A STUN provider can learn the devices' public IP addresses; it does not receive the video.
+- The Windows installer is **unsigned**. Windows may show a SmartScreen warning; verify that the installer came from this project's GitHub release before running it.
+
+### Build from source
+
+Requires Node.js 22.12+ and npm on Windows. The installer bundles Electron; end users do not need to install Node.js.
 
 ```powershell
-npm install
-$env:PORT = "8787"
-npm run start:server
-```
-
-W razie restrykcyjnego NAT-u lub zapory skonfiguruj własny serwer TURN. STUN domyślnie korzysta z `stun.l.google.com:19302`; operator STUN może poznać publiczne adresy IP urządzeń, ale nie otrzymuje obrazu.
-
-## Rozwój i budowanie
-
-Wymagany jest Node.js 20.19+ i npm. Sam instalator Windows zawiera runtime Electron — użytkownik końcowy nie musi instalować Node.js.
-
-```powershell
-npm install
+npm ci
 npm test
 npm run check
 npm run start:windows
-```
-
-Zbuduj instalator NSIS na Windows:
-
-```powershell
 npm run build:windows
 ```
 
-Gotowy instalator znajduje się w `windows/dist/`. Workflow w `.github/workflows/pages.yml` publikuje PWA po scaleniu zmian `web/` do gałęzi `main`.
+The NSIS installer is written to `windows/dist/`. The `web/` directory contains the iPhone PWA, `windows/` the consent-based sharing host, and `server/` the optional hosted signaling relay.
 
-## Składniki
+---
 
-- `web/` — responsywna aplikacja webowa/PWA do podglądu na iPhonie.
-- `windows/` — aplikacja gospodarza Windows, LAN HTTP/WebSocket, kod QR i konfiguracja instalatora.
-- `server/` — przekaźnik parowania oraz sygnalizacji dla własnego hostingu.
+## Polski
 
-Kody parowania mają 80 bitów losowości, są jednorazowe i wygasają po trzech minutach. Przekaźnik przyjmuje jednego odbiorcę, ogranicza liczbę nowych sesji i nie przekazuje obrazu. Sesja kończy się po dwóch godzinach. Aplikacja nie ma logowania, zdalnego sterowania, dostępu do plików ani powłoki systemowej.
+Screen View pozwala użytkownikowi Windows udostępnić wybrany ekran lub okno na iPhonie. Gospodarz zatwierdza każde przechwytywanie w systemowym oknie Windows i może w dowolnej chwili zakończyć udostępnianie. iPhone służy **wyłącznie do podglądu na żywo** — aplikacja nie umożliwia zdalnego sterowania myszą ani klawiaturą, dostępu do plików, powłoki ani innych funkcji sterowania komputerem.
 
-## Ograniczenia i prywatność
+### Uruchomienie
 
-- Weryfikuj, że odbiorca jest zaufany, zanim wybierzesz ekran do udostępniania.
-- Lokalna sygnalizacja nie jest szyfrowana i jest ograniczona do prywatnych adresów IPv4. Urządzenia muszą być w sieci, która pozwala im się komunikować. Wybór tej opcji oznacza akceptację ryzyka podsłuchu kodu i sygnalizacji.
-- Użyj HTTPS/WSS dla instalowalnej PWA i połączeń przez Internet.
-- Połączenie WebRTC może nie działać za każdą zaporą lub konfiguracją NAT.
-- Repozytorium nie dostarcza wdrożonego przekaźnika ani serwera TURN.
-- Projekt jest przedpremierowy; instalator Windows jest niepodpisany.
+1. Pobierz **Screen-View-Beta-0.1.2-Setup.exe** ze strony [Beta Pre-release 0.1.2](https://github.com/00adas-gamedesign/ios-remote-control/releases/tag/v0.1.2) i zainstaluj aplikację.
+2. Połącz komputer i iPhone’a z tą samą zaufaną siecią Wi-Fi. Zezwól aplikacji na komunikację w prywatnych sieciach w Zaporze Windows.
+3. W aplikacji Windows wybierz **Sieć lokalna**, właściwy adres sieci, naciśnij **START**, a następnie zatwierdź ekran lub okno w systemowym oknie Windows.
+4. Zeskanuj kod QR aparatem iPhone’a. Responsywny podgląd otworzy się w Safari i połączy przy użyciu jednorazowego kodu. Adres serwera i kod można też wpisać ręcznie.
+5. Zakończ sesję na dowolnym urządzeniu albo zamknij aplikację. Kod parowania wygasa po trzech minutach i może połączyć jednego odbiorcę.
+
+Aplikacja Windows otwiera okno w rozdzielczości **1920 × 1080**, jeśli pozwala na to obszar roboczy ekranu; przy mniejszym ekranie dopasowuje jego rozmiar. Podgląd na iPhonie jest responsywny i obsługuje tryb pełnoekranowy.
+
+### Sposoby połączenia
+
+- **Sieć lokalna:** nie wymaga zewnętrznego przekaźnika; Windows udostępnia stronę podglądu i przekaźnik parowania w sieci lokalnej.
+- **Własny hosting:** wymaga publicznej strony HTTPS i serwera sygnalizacyjnego WSS. Przekaźnik z katalogu `server/` można wdrożyć osobno za odwrotnym proxy TLS. Repozytorium nie zawiera gotowej usługi przekaźnika ani serwera TURN.
+
+### Prywatność i bezpieczeństwo
+
+- Przechwytywanie ekranu rozpoczyna się dopiero po wybraniu i zatwierdzeniu źródła przez użytkownika Windows. Gospodarz może zakończyć transmisję w każdej chwili.
+- **Sygnalizacja LAN nie jest szyfrowana:** lokalny HTTP/WebSocket przesyła kod parowania i dane sygnalizacyjne jawnym tekstem; inne urządzenia w tej samej sieci Wi-Fi mogą je przechwycić. Korzystaj wyłącznie z zaufanej sieci prywatnej — nie używaj trybu LAN w publicznym Wi-Fi.
+- **Strumień multimediów WebRTC jest szyfrowany** (DTLS-SRTP). Przekaźnik wymienia sygnalizację, ale nie otrzymuje obrazu ekranu.
+- Własny hosting wymaga HTTPS i WSS. Dostawca STUN może poznać publiczne adresy IP urządzeń, ale nie otrzymuje obrazu.
+- Instalator Windows jest **niepodpisany**. Windows może wyświetlić ostrzeżenie SmartScreen; przed uruchomieniem sprawdź, czy instalator pochodzi z wydania tego projektu w GitHub.
+
+### Budowanie ze źródeł
+
+Wymagany jest Node.js 22.12+ i npm na Windows. Instalator zawiera Electron — użytkownik końcowy nie musi instalować Node.js.
+
+```powershell
+npm ci
+npm test
+npm run check
+npm run start:windows
+npm run build:windows
+```
+
+Instalator NSIS powstaje w `windows/dist/`. Katalog `web/` zawiera PWA dla iPhone’a, `windows/` aplikację gospodarza wymagającą zgody, a `server/` opcjonalny przekaźnik sygnalizacyjny do własnego hostingu.

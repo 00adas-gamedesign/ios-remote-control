@@ -1,6 +1,6 @@
 {
   "name": "screen-view-windows",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Consent-based, view-only Windows screen-sharing host",
   "author": "00adas-gamedesign",
@@ -19,8 +19,8 @@
   "build": {
     "publish": [],
     "appId": "org.00adasgamedesign.screenview",
-    "productName": "Screen View Beta 0.1.1",
-    "artifactName": "Screen-View-Beta-0.1.1-Setup.${ext}",
+    "productName": "Screen View Beta 0.1.2",
+    "artifactName": "Screen-View-Beta-0.1.2-Setup.${ext}",
     "directories": {
       "output": "dist"
     },
@@ -42,14 +42,20 @@
       }
     ],
     "win": {
+      "icon": "installer\\screen-view.ico",
       "target": "nsis"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
+      "installerIcon": "installer\\screen-view.ico",
+      "installerHeader": "installer\\header.bmp",
+      "installerSidebar": "installer\\sidebar.bmp",
+      "uninstallerIcon": "installer\\screen-view.ico",
+      "uninstallerSidebar": "installer\\sidebar.bmp",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Screen View Beta 0.1.1"
+      "shortcutName": "Screen View Beta 0.1.2"
     }
   },
   "dependencies": {

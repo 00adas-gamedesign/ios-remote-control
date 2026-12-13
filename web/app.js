@@ -2,6 +2,7 @@ const relayInput = document.querySelector("#relay-url");
 const codeInput = document.querySelector("#pairing-code");
 const connectButton = document.querySelector("#connect-button");
 const disconnectButton = document.querySelector("#disconnect-button");
+const fullscreenButton = document.querySelector("#fullscreen-button");
 const status = document.querySelector("#status");
 const viewer = document.querySelector("#viewer");
 const video = document.querySelector("#screen");
@@ -20,6 +21,8 @@ function setStatus(message) {
 function closeSession(message, notify = true) {
   if (disconnecting) return;
   disconnecting = true;
+  if (document.fullscreenElement === viewer) void document.exitFullscreen();
+  if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
   if (notify && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "end" }));
   peer?.close();
   peer = undefined;
@@ -33,6 +36,34 @@ function closeSession(message, notify = true) {
   codeInput.disabled = false;
   setStatus(message);
   disconnecting = false;
+}
+
+function updateFullscreenButton() {
+  const isFullscreen = document.fullscreenElement === viewer || video.webkitDisplayingFullscreen === true;
+  fullscreenButton.innerHTML = isFullscreen
+    ? '⛶ <span>Zamknij pełny ekran</span>'
+    : '⛶ <span>Pełny ekran</span>';
+  fullscreenButton.setAttribute("aria-label", isFullscreen ? "Zamknij pełny ekran" : "Otwórz podgląd na pełnym ekranie");
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement === viewer) {
+      await document.exitFullscreen();
+    } else if (video.webkitDisplayingFullscreen) {
+      video.webkitExitFullscreen();
+    } else if (typeof viewer.requestFullscreen === "function") {
+      await viewer.requestFullscreen({ navigationUI: "hide" });
+    } else if (typeof video.webkitEnterFullscreen === "function") {
+      video.webkitEnterFullscreen();
+    } else {
+      setStatus("Pełny ekran nie jest obsługiwany w tej przeglądarce.");
+    }
+  } catch (error) {
+    console.error("Could not enter fullscreen:", error);
+    setStatus("Nie udało się otworzyć podglądu na pełnym ekranie.");
+  }
+  updateFullscreenButton();
 }
 
 function sendSignal(type, payload) {
@@ -147,6 +178,10 @@ async function handleRelayMessage(event) {
 
 connectButton.addEventListener("click", connect);
 disconnectButton.addEventListener("click", () => closeSession("Zakończono podgląd ekranu."));
+fullscreenButton.addEventListener("click", () => { void toggleFullscreen(); });
+document.addEventListener("fullscreenchange", updateFullscreenButton);
+video.addEventListener("webkitbeginfullscreen", updateFullscreenButton);
+video.addEventListener("webkitendfullscreen", updateFullscreenButton);
 window.addEventListener("pagehide", () => closeSession("Podgląd zakończył się po zamknięciu strony."));
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("./sw.js").catch((error) => console.error("Service worker registration failed:", error));

@@ -16,6 +16,9 @@ const copyCodeButton = document.querySelector("#copy-code");
 const inviteQr = document.querySelector("#invite-qr");
 const inviteQrImage = document.querySelector("#invite-qr-image");
 const status = document.querySelector("#status");
+const minimizeWindowButton = document.querySelector("#minimize-window");
+const maximizeWindowButton = document.querySelector("#maximize-window");
+const closeWindowButton = document.querySelector("#close-window");
 
 const DEFAULT_VIEWER_URL = "https://00adas-gamedesign.github.io/ios-remote-control/";
 let stream;
@@ -399,3 +402,16 @@ copyCodeButton.addEventListener("click", async () => {
 
 stopButton.addEventListener("click", () => stopSharing("Udostępnianie ekranu zostało zatrzymane."));
 window.addEventListener("beforeunload", () => stopSharing("Zamknięto okno aplikacji."));
+
+minimizeWindowButton.addEventListener("click", () => { void window.screenView.minimizeWindow(); });
+maximizeWindowButton.addEventListener("click", async () => {
+  const maximized = await window.screenView.toggleMaximizeWindow();
+  maximizeWindowButton.textContent = maximized ? "❐" : "□";
+  maximizeWindowButton.setAttribute("aria-label", maximized ? "Przywróć" : "Maksymalizuj");
+  maximizeWindowButton.title = maximized ? "Przywróć" : "Maksymalizuj";
+});
+closeWindowButton.addEventListener("click", () => { void window.screenView.closeWindow(); });
+document.querySelector(".window-titlebar").addEventListener("dblclick", (event) => {
+  if (event.target.closest("button")) return;
+  maximizeWindowButton.click();
+});

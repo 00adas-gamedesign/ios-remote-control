@@ -6,9 +6,17 @@
     <meta name="color-scheme" content="dark">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src wss: https: ws: stun:; media-src 'self' blob:; script-src 'self'; style-src 'self'; img-src 'self' data:">
     <link rel="stylesheet" href="./styles.css">
-    <title>Screen View — Beta 0.1.1</title>
+    <title>Screen View — Beta 0.1.2</title>
   </head>
   <body>
+    <header class="window-titlebar">
+      <span class="window-title">Screen View <span>· Beta 0.1.2</span></span>
+      <div class="window-controls" role="group" aria-label="Sterowanie oknem">
+        <button id="minimize-window" class="window-control" type="button" aria-label="Minimalizuj" title="Minimalizuj">−</button>
+        <button id="maximize-window" class="window-control" type="button" aria-label="Maksymalizuj" title="Maksymalizuj">□</button>
+        <button id="close-window" class="window-control window-close" type="button" aria-label="Zamknij" title="Zamknij">×</button>
+      </div>
+    </header>
     <div class="ambient ambient-one" aria-hidden="true"></div>
     <div class="ambient ambient-two" aria-hidden="true"></div>
     <main class="app">
@@ -24,7 +32,7 @@
           </span>
           <span class="brand-name">screen<span>view</span></span>
         </a>
-        <div class="release-badge"><span class="release-dot"></span>BETA <span class="badge-divider">·</span> PRE-RELEASE 0.1.1</div>
+        <div class="release-badge"><span class="release-dot"></span>BETA <span class="badge-divider">·</span> PRE-RELEASE 0.1.2</div>
       </header>
 
       <section class="hero">
@@ -129,7 +137,7 @@
       <footer class="footer">
         <span class="footer-lock"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M6.5 8V5.5a3.5 3.5 0 1 1 7 0V8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
         <p>Bez myszy, klawiatury, plików ani dostępu do systemu.</p>
-        <span class="footer-version">BETA 0.1.1</span>
+        <span class="footer-version">BETA 0.1.2</span>
       </footer>
     </main>
     <script src="./renderer.js" defer></script>

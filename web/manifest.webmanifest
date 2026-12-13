@@ -4,8 +4,8 @@
   "description": "View a screen shared with consent from a Windows host.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#101522",
-  "theme_color": "#101522",
+  "background_color": "#090f1d",
+  "theme_color": "#0a1020",
   "icons": [
     {
       "src": "./icon.svg",
